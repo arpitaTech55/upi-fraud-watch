@@ -1,0 +1,85 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>UPI Fraud Watch</title><meta name="claude:search" content="A demo fraud analyst console for UPI-style payments. Review flagged payments, see why each was flagged, tune the alert threshold and score a CSV file.">
+<style>
+:root{--bg:#f2f6f3;--card:#fff;--ink:#13271e;--mute:#52685d;--line:#d2e0d8;--act:#0b7a53;--bad:#c0362c;--ok:#0b7a53;color-scheme:light}
+:root[data-mode=dark]{--bg:#0d1712;--card:#15231c;--ink:#e8f2ec;--mute:#9db5a9;--line:#294035;--act:#4fd1a1;--bad:#ff8c82;--ok:#4fd1a1;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:1440px;margin:auto;padding:20px}h1{margin:0;font-size:1.7rem}h2{font-size:1.05rem;margin:0 0 10px}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;margin:14px 0}
+input,button{font:inherit;padding:8px 12px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink)}button{cursor:pointer}
+.on,.main{background:var(--act);border-color:var(--act);color:var(--card)}header,nav,.fl{display:flex;gap:10px;flex-wrap:wrap;align-items:center}header{justify-content:space-between}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}.stat b{display:block;font-size:1.6rem}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}.two section{margin:0}
+.wrap{overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:8px;border-bottom:1px solid var(--line)}tr[data-i]{cursor:pointer}tr.sel{outline:2px solid var(--act)}
+.bar{height:10px;border-radius:3px;background:var(--bad)}.neg{background:var(--ok)}.bad{color:var(--bad)}small,.mute{color:var(--mute)}[hidden]{display:none!important}
+.login{max-width:360px;margin:8vh auto}.login input{width:100%;margin:4px 0 12px}
+.top{background:var(--card);border-bottom:1px solid var(--line)}.top div,footer{max-width:1440px;margin:auto;padding:12px 20px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.logo{font-weight:700;font-size:1.15rem;color:var(--act)}footer{border-top:1px solid var(--line);color:var(--mute);font-size:.85rem}
+main{min-height:80vh}.auth{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px;align-items:center;margin-top:5vh}.auth h1{font-size:2.1rem;line-height:1.2}.auth section{max-width:none;margin:0}.auth input:not([type=checkbox]){display:block;width:100%;margin:4px 0 12px}.wide{width:100%}
+input:focus-visible,button:focus-visible{outline:2px solid var(--act);outline-offset:2px}
+.shell{display:grid;grid-template-columns:190px minmax(0,1fr) 250px;gap:18px;align-items:start;margin-top:14px}
+aside section{margin:0 0 14px;padding:14px}aside nav{flex-direction:column;align-items:stretch}aside nav button{text-align:left}.shell h1{font-size:1.4rem}
+@media(max-width:1000px){.shell{grid-template-columns:1fr}aside nav{flex-direction:row}}
+.top,footer{background:linear-gradient(120deg,#06281d,#0b6b49);color:#f1fbf6;border:0}footer{max-width:none;display:block;margin-top:28px;padding:26px 20px}
+.top div{padding:18px 20px}.brand{display:flex;gap:12px;align-items:center}.brand b{display:block;font-size:1.35rem}.brand small,.top small,footer p,footer small{color:#c3e4d6}
+.mark{font-size:1.6rem;background:#ffffff1f;border-radius:10px;padding:4px 10px}.pill{border:1px solid #ffffff55;border-radius:20px;padding:4px 12px;font-size:.85rem}
+.top button{background:#ffffff1a;border-color:#ffffff55;color:#fff}
+footer>div{max-width:1400px;margin:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:24px}footer>small{display:block;max-width:1400px;margin:14px auto 0;border-top:1px solid #ffffff33;padding-top:12px}
+</style></head><body><div class="top"><div><span class="brand"><span class="mark">🛡️</span><span><b>UPI Fraud Watch</b><small>Payment risk console</small></span></span><span class="fl"><span class="pill">● Demo environment</span><button id="mode"></button><button id="out" hidden>Sign out</button></span></div></div><main>
+<div id="login" class="auth"><div><h1>Spot risky payments before the money is gone</h1><p class="mute">Each payment gets a risk score and plain reasons, so an analyst can block it or let it through.</p></div>
+<section><div class="fl"><button id="mIn" class="on">Sign in</button><button id="mUp">Create account</button></div><p>
+<label>Username<input id="u" autocomplete="off"></label><label>Password<input id="pw" type="password"></label><label id="again" hidden>Confirm password<input id="pw2" type="password"></label>
+<label><input type="checkbox" id="peek"> Show password</label></p><button class="main wide" id="in">Sign in</button><p id="err" class="bad" role="alert"></p>
+<small>Demo account: <b>demo</b> / <b>demo123</b>. New accounts are saved only in this browser, so don’t reuse a real password.</small></section></div>
+<div id="app" hidden><div class="shell"><aside><section><h2>Menu</h2><nav><button data-t="queue">Review queue</button><button data-t="check">Check payments</button><button data-t="model">Model performance</button></nav></section><section class="mute">All payments are synthetic.</section></aside><div><h1>Analyst dashboard</h1>
+<div data-p="queue"><p class="grid" id="stats"></p><div class="two"><section><div class="fl"><h2>Flagged payments</h2><button id="play">Pause feed</button><button id="exp">Show decision log</button></div><div class="wrap"><table><thead><tr><th>ID</th><th>Amount</th><th>Risk</th><th>Status</th></tr></thead><tbody id="q"></tbody></table></div></section>
+<section><h2>Why it was flagged</h2><div id="why" class="mute">Select a payment in the table.</div></section></div><section id="logbox" hidden><h2>Decision log (CSV)</h2><pre id="log" class="wrap"></pre></section></div>
+<div data-p="check"><div class="two"><section><h2>Single payment</h2><div class="fl"><label>Amount (₹) <input id="a" type="number" value="18000"></label><label>Usual (₹) <input id="ua" type="number" value="800"></label><label>Payments in 10 min <input id="v" type="number" value="4"></label><label><input id="d" type="checkbox" checked> New device</label><label><input id="n" type="checkbox"> Night</label><label><input id="np" type="checkbox" checked> New payee</label><button class="main" id="go">Score payment</button></div></section><section><h2>Result</h2><div id="res" class="mute">Score a payment to see the breakdown.</div></section></div>
+<section><h2>Score a CSV file</h2><p class="mute">Columns: amount, usual_amount, new_device, payments_10min, night, new_payee (use 0 or 1 for yes/no). The file stays in your browser.</p><input type="file" id="file" accept=".csv"><div id="batch" class="wrap"></div></section></div>
+<div data-p="model"><section><h2>Alert threshold</h2><p class="mute">Move the slider to trade missed fraud against false alarms. Counts come from the held-out test set.</p><input type="range" id="th" min="1" max="99" style="width:100%"><p id="thv"></p><div class="grid" id="cm"></div></section>
+<section><h2>What the model learned</h2><div id="wts"></div></section></div>
+</div><aside><section><h2>Recent decisions</h2><div id="recent"></div></section>
+<section><h2>Model details</h2><p id="card"></p></section>
+<section><h2>Signals checked</h2><div class="mute">Amount compared with usual<br>New device<br>Payments in 10 minutes<br>Night time<br>New payee</div></section></aside></div></div></main><footer><div><div><b>🛡️ UPI Fraud Watch</b><p>Explainable risk scoring that helps an analyst decide what to block and what to let through.</p></div>
+<div><b>What you can do</b><p>Review flagged payments<br>Score single payments or CSV files<br>Tune the alert threshold</p></div>
+<div><b>Built with</b><p>Python, scikit-learn, FastAPI<br>HTML, CSS, JavaScript</p></div></div>
+<small>Demonstration on synthetic data. Not connected to any bank or UPI service.</small></footer><script>
+const M=__MODEL__,$=i=>document.getElementById(i),N=["Amount compared with usual","New device","Payments in 10 minutes","Night time","New payee"];
+let cut=M.threshold,list=[],seen=0,sel,on=true,timer,log=[];
+try{log=JSON.parse(localStorage.getItem("log"))||[]}catch(e){}
+function score(a,u,d,v,n,p){const x=[Math.log(a/u),d,v,n,p].map(Number),r=1/(1+Math.exp(-x.reduce((s,q,i)=>s+M.weights[i]*q,M.bias)));return{a,u,r,c:x.map((q,i)=>M.weights[i]*(q-M.base[i]))}}
+function bars(s,vals=s.c){const max=Math.max(...vals.map(Math.abs),1);return vals.map((c,i)=>`<div>${N[i]} <small>${c>0?"+":""}${c.toFixed(1)}</small><div class="bar ${c<0?"neg":""}" style="width:${Math.abs(c)/max*100}%"></div></div>`).join("")}
+const explain=s=>`<p><b class="${s.r>=cut?"bad":""}">Risk ${(s.r*100).toFixed(1)}/100, ${s.r>=cut?"flagged":"not flagged"}</b><br>₹${s.a} against a usual ₹${s.u}</p>${bars(s)}<p><small>Red raises risk and green lowers it, compared with a typical genuine payment.</small></p>`;
+const stat=(k,v)=>`<div class="stat">${k}<b>${v}</b></div>`;
+function draw(){$("recent").innerHTML=log.slice(-5).reverse().map(r=>`<p>${String(r[0]).replace(/\W/g,"")}: ₹${+r[1]} <small>${r[3]==="Blocked"?"Blocked":"Cleared"}</small></p>`).join("")||'<p class="mute">None yet. Block or clear a payment to see it here.</p>';const open=list.filter(s=>!s.st);$("stats").innerHTML=stat("Payments checked",seen)+stat("Waiting for review",open.length)+stat("Amount on hold","₹"+open.reduce((t,s)=>t+s.a,0).toLocaleString("en-IN"))+stat("Decisions logged",log.length);
+$("q").innerHTML=list.map(s=>`<tr data-i="${s.id}" class="${s===sel?"sel":""}" tabindex="0"><td>${s.id}</td><td>₹${s.a}</td><td class="bad">${(s.r*100).toFixed(1)}</td><td>${s.st||"Open"}</td></tr>`).join("")}
+function detail(){$("why").innerHTML=explain(sel)+(sel.st?`<p>${sel.st}</p>`:'<button data-d="Blocked">Block payment</button> <button data-d="Cleared">Mark safe</button>')}
+function tick(){if(!on)return;const c=p=>Math.random()<p,f=c(.12),u=200+Math.round(Math.random()*1800),a=Math.round(u*(f?3+Math.random()*9:.4+Math.random()*1.4));
+const s=score(a,u,c(f?.6:.04),f?2+Math.floor(Math.random()*4):c(.2)?2:1,c(f?.4:.08),c(f?.7:.15));seen++;if(s.r>=cut){s.id="TX"+(1000+seen);list.unshift(s);if(list.length>8)list.pop()}draw()}
+$("q").onclick=e=>{const t=e.target.closest("tr");if(t){sel=list.find(s=>s.id===t.dataset.i);draw();detail()}};$("q").onkeydown=e=>{if(e.key==="Enter")e.target.click()};
+$("why").onclick=e=>{const d=e.target.dataset.d;if(!d)return;sel.st=d;log.push([sel.id,sel.a,sel.r.toFixed(3),d,new Date().toISOString()]);try{localStorage.setItem("log",JSON.stringify(log))}catch(x){}draw();detail();csv()};
+const csv=()=>$("log").textContent=["id,amount,risk,decision,time",...log.map(r=>r.join(","))].join("\n");
+$("exp").onclick=()=>{csv();$("logbox").hidden=!$("logbox").hidden};
+$("play").onclick=()=>{on=!on;$("play").textContent=on?"Pause feed":"Resume feed"};
+$("go").onclick=()=>{const a=+$("a").value,u=+$("ua").value,v=+$("v").value;$("res").innerHTML=a>0&&u>0&&v>=1?explain(score(a,u,$("d").checked,v,$("n").checked,$("np").checked)):"Enter amounts above zero and at least 1 payment."};
+$("file").onchange=async e=>{const f=e.target.files[0];if(!f)return;const rows=(await f.text()).trim().split(/\r?\n/).slice(1,201).map(l=>l.split(",").map(Number));
+const ok=rows.filter(r=>r.length===6&&r.every(Number.isFinite)&&r[0]>0&&r[1]>0&&r[3]>=1).map(r=>score(...r));
+$("batch").innerHTML=`<p>${ok.length} rows scored, ${ok.filter(s=>s.r>=cut).length} flagged, ${rows.length-ok.length} skipped. Up to 200 rows are read.</p><table>${ok.map(s=>`<tr><td>₹${s.a}</td><td>${(s.r*100).toFixed(1)}</td><td>${s.r>=cut?"Flagged":"Passed"}</td></tr>`).join("")}</table>`};
+function matrix(){const i=+$("th").value,[tp,fp,fn,tn]=M.curve[i-1],pc=(a,b)=>b?(a/b*100).toFixed(1)+"%":"none";$("thv").innerHTML=`Flag at ${i}/100. Precision <b>${pc(tp,tp+fp)}</b>, recall <b>${pc(tp,tp+fn)}</b>`;$("cm").innerHTML=stat("Fraud caught",tp)+stat("False alarms",fp)+stat("Fraud missed",fn)+stat("Genuine passed",tn)}
+$("th").value=Math.round(M.threshold*100);$("th").oninput=()=>{cut=$("th").value/100;matrix()};matrix();$("wts").innerHTML=bars(null,M.weights);
+function tab(t){document.querySelectorAll("[data-p]").forEach(e=>e.hidden=e.dataset.p!==t);document.querySelectorAll("[data-t]").forEach(b=>b.className=b.dataset.t===t?"on":"")}
+document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>tab(b.dataset.t));tab("queue");$("card").innerHTML=`Logistic regression<br>Test payments: ${M.test_rows.toLocaleString("en-IN")}<br>Precision: ${(M.precision*100).toFixed(1)}%<br>Recall: ${(M.recall*100).toFixed(1)}%<br>Default threshold: ${(M.threshold*100).toFixed(0)}/100`;
+function show(ok){$("login").hidden=ok;$("out").hidden=!ok;$("app").hidden=!ok;clearInterval(timer);if(ok){while(seen<60)tick();timer=setInterval(tick,2000)}}
+let signup=false,users={};try{users=JSON.parse(localStorage.getItem("users"))||{}}catch(e){}
+const hash=async t=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t)))].join(".");
+function mode(up){signup=up;$("again").hidden=!up;$("err").textContent="";$("in").textContent=up?"Create account":"Sign in";$("mIn").className=up?"":"on";$("mUp").className=up?"on":""}
+$("mIn").onclick=()=>mode(false);$("mUp").onclick=()=>mode(true);
+$("in").onclick=async()=>{const n=$("u").value.trim().toLowerCase(),w=$("pw").value,say=t=>$("err").textContent=t;
+if(signup){if(n.length<3)return say("Use at least 3 characters for the username.");if(w.length<6)return say("Use at least 6 characters for the password.");if(w!==$("pw2").value)return say("The passwords don’t match.");if(n==="demo"||Object.hasOwn(users,n))return say("That username is taken.");users[n]=await hash(w);try{localStorage.setItem("users",JSON.stringify(users))}catch(e){}}
+else if(!(n==="demo"&&w==="demo123")&&!(Object.hasOwn(users,n)&&users[n]===await hash(w)))return say("Wrong username or password.");
+say("");$("pw").value=$("pw2").value="";show(true)};
+const root=document.documentElement,label=()=>$("mode").textContent=root.dataset.mode==="dark"?"☀️ Light mode":"🌙 Dark mode";
+$("mode").onclick=()=>{root.dataset.mode=root.dataset.mode==="dark"?"light":"dark";try{localStorage.setItem("mode2",root.dataset.mode)}catch(e){}label()};
+try{if(localStorage.getItem("mode2")==="dark")root.dataset.mode="dark"}catch(e){}label();
+$("pw").onkeydown=e=>{if(e.key==="Enter")$("in").click()};$("peek").onchange=e=>$("pw").type=e.target.checked?"text":"password";$("out").onclick=()=>show(false);
+</script></body></html>
