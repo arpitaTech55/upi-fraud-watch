@@ -1,24 +1,45 @@
 # UPI Fraud Watch
 
-Scores UPI-style payments for fraud risk and shows which signals looked unusual.
+Scores UPI-style payments for fraud risk and shows why each one looks unusual, so an analyst can block it or mark it safe.
 
-## Run it
-    pip install -r requirements.txt
-    uvicorn api.main:app --reload
-Open http://localhost:8000 (demo / demo123, or create a browser-only account). API docs are at /docs.
+**Live demo:** https://arpitatech55.github.io/upi-fraud-watch/
+Sign in with `demo` / `demo123`.
 
-Retrain: `python ml/train.py && python build.py`. Test: `python -m pytest`.
+## Features
+- Review queue with a simulated payment feed
+- Per-payment breakdown of what raised or lowered the risk
+- Single payment and CSV scoring
+- Adjustable alert threshold with precision and recall
+- Decision log, light and dark mode
 
-## Results (synthetic test set)
-Precision 79.9%, recall 76.2% on 12000 payments.
+## Tech stack
+Python, scikit-learn, FastAPI, HTML, CSS, JavaScript
 
-## Choices
-- Logistic regression: with a linear model, each signal's contribution can be read directly.
-- Class weights handle the 2% fraud rate. The threshold is picked on validation data, not test data.
+## Model
+Logistic regression on 60,000 synthetic payments, about 2% of them fraud. Class weights handle the imbalance, and the threshold is chosen on validation data.
 
-## Limits
-- The data is synthetic, so these numbers do not predict real-world performance.
-- The login is a browser-only demo and the /score API is open.
-- The dashboard scores in the browser with the same weights as the API.
-- The dashboard has a review queue, per-payment explanations, CSV scoring, a threshold control and a decision log.
-- No Kafka or Redis stream yet. The live feed is simulated.
+On 12,000 unseen test payments:
+
+| Precision | Recall |
+|---|---|
+| 79.9% | 76.2% |
+
+## Run locally
+```bash
+pip install -r requirements.txt
+uvicorn api.main:app --reload
+```
+Open http://localhost:8000. API docs are at http://localhost:8000/docs.
+
+## Test and retrain
+```bash
+python -m pytest
+python ml/train.py
+python build.py
+```
+
+## Limitations
+- All data is synthetic, so the results do not predict real-world performance.
+- Sign-in runs in the browser and is not real security. The API has no authentication.
+- The live demo scores payments in the browser. The API is not hosted online.
+- The payment feed is simulated, with no message queue.
